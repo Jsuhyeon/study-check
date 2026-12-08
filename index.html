@@ -14,6 +14,10 @@ header{position:sticky;top:0;background:var(--bg);padding:8px 0}
 .card{display:block;width:100%;text-align:left;border-radius:14px;padding:18px;margin:10px 0;background:var(--card);font-size:1.05rem;white-space:normal}
 .card:disabled{opacity:.5}
 [hidden]{display:none!important}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.cols>div{display:flex;flex-direction:column;gap:6px;min-width:0;border:1px solid var(--line);border-radius:10px;padding:8px}
+.cols input{margin-top:0}
+.cols button{margin-top:auto}
 .bar{height:14px;background:var(--line);border-radius:9px;overflow:hidden}
 .bar div{height:100%;background:var(--blue);width:0;transition:width .3s}
 .day{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
@@ -22,31 +26,36 @@ header{position:sticky;top:0;background:var(--bg);padding:8px 0}
 .row{display:flex;justify-content:space-between;gap:8px;align-items:center}
 small{color:var(--sub)}
 button{border:1px solid var(--blue);border-radius:20px;padding:8px 14px;background:transparent;color:var(--text);white-space:nowrap}
-.done button{background:var(--blue);color:#fff}
+button.on{background:var(--blue);color:#fff}
+.tasks{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 input{width:100%;box-sizing:border-box;margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text)}
 </style>
 </head>
 <body>
 <main>
 <header>
-<h1 id="title">📚 과목 선택</h1>
-<button id="back" hidden>← 과목 선택</button>
+<h1 id="title">🐾 오늘도 한 걸음</h1>
+<button id="back" hidden>← 처음으로</button>
 <div class="bar"><div id="fill"></div></div>
 <p id="stat"></p>
 <div class="row"><small id="who">로그인해 주세요</small><button id="auth">Google 로그인</button></div>
 </header>
 <nav id="home">
 <button class="card" id="go1">📘 <b>공통수학1</b><br><small id="sum1">로그인하면 진도율이 보여요</small></button>
-<button class="card" disabled>📗 <b>공통수학2</b><br><small>준비 중</small></button>
-<button class="card" disabled>📙 <b>국어</b><br><small>준비 중</small></button>
+<button class="card" id="go2">📗 <b>공통수학2</b><br><small id="sum2">로그인하면 진도율이 보여요</small></button>
+<button class="card" id="go3">📙 <b>국어</b><br><small id="sum3">로그인하면 진도율이 보여요</small></button>
 </nav>
 <fieldset id="box" disabled style="border:0;padding:0;margin:0;min-width:0"><div id="list"></div></fieldset>
 </main>
 <script type="module">
-import {initializeApp} from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
-import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
-import {getFirestore,collection,doc,setDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
-const app=initializeApp({
+const LIVE=location.hostname.endsWith("github.io");
+let initializeApp,getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,getFirestore,collection,doc,setDoc,onSnapshot;
+if(LIVE){
+  ({initializeApp}=await import("https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js"));
+  ({getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged}=await import("https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js"));
+  ({getFirestore,collection,doc,setDoc,onSnapshot}=await import("https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js"));
+}
+const app=LIVE&&initializeApp({
   apiKey:"AIzaSyBxOc3B5u_GfZEEkHgPJIyJYEYOtLkv3-I",
   authDomain:"study-check-88fb3.firebaseapp.com",
   projectId:"study-check-88fb3",
@@ -54,69 +63,141 @@ const app=initializeApp({
   messagingSenderId:"759902378147",
   appId:"1:759902378147:web:49d88ee8099a60defe4716"
 });
-const fa=getAuth(app),db=getFirestore(app);
+const fa=LIVE&&getAuth(app),db=LIVE&&getFirestore(app);
 const units=["다항식의 연산","나머지 정리 및 인수분해","복소수","이차방정식","이차방정식과 이차함수","여러 가지 방정식","일차부등식","이차부등식","순열과 조합","행렬과 그 연산"];
-// 날짜,단원번호,B,C
 const days=`12/05,1,25,0;12/07,1,25,0;12/08,1,7,18;12/09,2,25,0;12/10,2,25,0;12/11,2,25,0;12/12,2,22,3;12/14,2,0,20;12/15,3,25,0;12/16,3,25,0;12/17,3,7,18;12/18,4,25,0;12/19,4,25,0;12/21,4,25,0;12/22,4,13,12;12/23,4,0,6;12/24,5,25,0;12/25,5,25,0;12/26,5,8,15;12/28,6,25,0;12/29,6,25,0;12/30,6,22,3;12/31,6,0,13;01/01,7,25,0;01/02,7,25,0;01/04,7,4,17;01/05,8,25,0;01/06,8,25,0;01/07,8,25,0;01/08,8,10,15;01/09,8,0,8;01/11,9,25,0;01/12,9,25,0;01/13,9,25,0;01/14,9,25,0;01/15,9,6,19;01/16,10,25,0;01/18,10,25,0;01/19,10,19,6;01/20,10,0,11`.split(";").map(s=>s.split(","));
+const m2=[["1. 평면좌표","01강 두 점 사이의 거리",16,7],["1. 평면좌표","02강 내분점과 중점",17,7],["1. 평면좌표","03강 삼각형의 무게중심",16,7],["1. 평면좌표","04강 평면좌표 단원 마무리",0,0],["2. 직선의 방정식","05강 직선의 방정식 만드는 방법",15,7],["2. 직선의 방정식","06강 두 직선의 평행과 수직",15,8],["2. 직선의 방정식","07강 수직이등분선의 방정식",14,7],["2. 직선의 방정식","08강 점과 직선 사이의 거리",14,7],["2. 직선의 방정식","09강 직선의 방정식 단원 마무리",0,0],["3. 원의 방정식","10강 원의 방정식",18,8],["3. 원의 방정식","11강 원과 직선의 위치 관계",18,8],["3. 원의 방정식","12강 원과 접선의 방정식(1)",18,7],["3. 원의 방정식","13강 원과 접선의 방정식(2)",18,7],["3. 원의 방정식","14강 원의 방정식 단원 마무리",0,0],["4. 도형의 이동","15강 평행이동",17,7],["4. 도형의 이동","16강 대칭이동(1)",17,7],["4. 도형의 이동","17강 대칭이동(2)",16,6],["4. 도형의 이동","18강 도형의 이동 단원 마무리(2), 수능에 나오는 8가지 대칭",0,0],["5. 집합의 뜻과 포함관계","19강 집합의 뜻과 표시법",25,11],["5. 집합의 뜻과 포함관계","20강 부분집합의 개수",25,11],["6. 집합의 연산","21강 합집합과 교집합",22,11],["6. 집합의 연산","22강 집합의 연산법칙",22,11],["6. 집합의 연산","23강 원소의 개수",21,11],["7. 명제","24강 집합 단원 마무리",13,5],["7. 명제","25강 명제의 뜻과 조건의 뜻",13,5],["7. 명제","26강 명제 「p->q」",13,5],["7. 명제","27강 역과 대우",13,5],["7. 명제","28강 필요조건과 충분조건",12,4],["7. 명제","29강 여러 가지 증명법, 절대부등식",12,4],["7. 명제","30강 산술평균과 기하평균",0,0],["7. 명제","31강 명제 단원 마무리",0,0],["8. 함수","32강 함수의 뜻과 그래프",15,5],["8. 함수","33강 함수의 4가지 종류",15,5],["8. 함수","34강 함수의 개수, 합성함수의 뜻",15,5],["8. 함수","35강 합성함수의 성질, 역함수의 뜻",15,5],["8. 함수","36강 역함수의 성질",14,6],["8. 함수","37강 역함수의 그래프",14,5],["8. 함수","38강 함수 단원 마무리(1)",0,0],["8. 함수","39강 함수 단원 마무리(2)",0,0],["8. 함수","40강 함수 단원 마무리(3)",0,0],["9. 유리함수","41강 유리식, 분수함수의 기본형",22,11],["9. 유리함수","42강 분수함수의 그래프",21,10],["9. 유리함수","43강 분수함수의 역함수",21,10],["10. 무리함수","44강 무리함수의 기본형과 그래프",16,8],["10. 무리함수","45강 무리함수의 역함수",15,7],["10. 무리함수","46강 유리함수와 무리함수 단원 마무리 (1)",15,7],["10. 무리함수","47강 유리함수와 무리함수 단원 마무리 (2)",0,0]];
 const week=(y,m,d)=>"("+"일월화수목금토"[new Date(y,m-1,d).getDay()]+")";
-const isoWeek=v=>v?week(...v.split("-").map(Number)):"";
-let saved={};
-const painters=[];
-const save=i=>setDoc(doc(db,"plans","math1","checks",String(i+1)),saved[i],{merge:true})
-  .catch(e=>alert("저장 실패: "+e.code));
-const total=days.reduce((a,d)=>a+ +d[2]+ +d[3],0);
+const pad=n=>String(n).padStart(2,"0");
 const now=new Date();
-const today=String(now.getMonth()+1).padStart(2,"0")+"/"+String(now.getDate()).padStart(2,"0");
-function update(){
-  let q=0,n=0;
-  days.forEach((d,i)=>{if(saved[i]?.done){q+=+d[2]+ +d[3];n++}});
-  const p=Math.round(q/total*100);
-  fill.style.width=p+"%";
-  stat.textContent=`진도율 ${p}% · ${q}/${total}문항 · ${n}/40일`;
+const iso=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+// 공통수학2: 12/07(월)부터 평일, 인강 하루 1강, RPM 하루 25문항
+const wd=n=>{const d=new Date(2026,11,7+Math.floor(n/5)*7+n%5);return `${pad(d.getMonth()+1)}/${pad(d.getDate())}(${"일월화수목금토"[d.getDay()]})`};
+const rpmPlan=i=>{
+  const before=m2.slice(0,i).reduce((a,r)=>a+r[2]+r[3],0),n=m2[i][2]+m2[i][3];
+  if(!n)return "";
+  const a=wd(Math.floor(before/25)),b=wd(Math.ceil((before+n)/25)-1);
+  return a===b?a:a+"~"+b;
+};
+const kor=[["OT","오리엔테이션","16:18","문학",1],["01강","Nice to meet you, 시!","64:44","문학",1],["02강","이미지 1","61:54","문학",1],["03강","이미지 2","62:05","문학",1],["04강","시어의 의미","68:33","문학",1],["05강","대비","68:09","문학",1],["06강","비유","64:23","문학",1],["07강","상징","67:46","문학",1],["08강","운율과 반복","69:19","문학",1],["09강","구성","68:08","문학",1],["10강","선물 같은 <보기>","64:51","문학",1],["11강","표현상의 특징 1","67:11","문학",1],["12강","표현상의 특징 2","77:57","문학",1],["13강","표현상의 특징 3","63:52","문학",1],["14강","고전 시가 1","74:31","문학",0],["15강","고전 시가 2","65:44","문학",0],["16강","Nice to meet you, 소설!","65:15","문학",0],["17강","소설의 감상론","61:02","문학",0],["18강","소설의 인물 1","64:22","문학",0],["19강","소설의 인물 2","54:21","문학",0],["20강","소설의 갈등","65:30","문학",0],["21강","소설의 구성","71:42","문학",0],["22강","소설의 배경","56:26","문학",0],["23강","소설의 소재","65:48","문학",0],["24강","소설의 시점","68:59","문학",0],["25강","소설의 문체","56:23","문학",0],["26강","소설의 주제","75:05","문학",0],["27강","소설의 변신","66:23","문학",0],["28강","고전 소설 1","78:53","문학",0],["29강","고전 소설 2","61:32","문학",0],["30강","고전 소설 3","56:54","문학",0],["31강","Nice to meet you, 독서!","74:06","독서.문법",0],["32강","계획된 각본 속 핵심 정보","63:01","독서.문법",0],["33강","접속어와 지시어","76:27","독서.문법",0],["34강","정보의 의미 관계","73:08","독서.문법",0],["35강","사실적 읽기","69:19","독서.문법",0],["36강","추론적 읽기","73:57","독서.문법",0],["37강","비판적 읽기","63:55","독서.문법",0],["38강","지문 패턴 1_꼭 만나는 개념 정의-특징","74:46","독서.문법",0],["39강","지문 패턴 2_꼭 만나는 관점-차이점","75:00","독서.문법",0],["40강","지문 패턴 3_자주 만나는 문제-해결책","69:36","독서.문법",0],["41강","지문 패턴 4_자주 만나는 구조 분석-기능자","67:52","독서.문법",0],["42강","지문 패턴 5_만나면 당황스러운 원리-방법자","85:10","독서.문법",0],["43강","문제 패턴 1_웬만하면 다 맞혀","68:03","독서.문법",0],["44강","문제 패턴 2_조금 더 생각해","70:03","독서.문법",0],["45강","문제 패턴 3_<보기> 속 사례에 반응해","71:20","독서.문법",0],["46강","음운의 변동 1","83:09","독서.문법",0],["47강","음운의 변동 2","77:39","독서.문법",0],["48강","품사 1","67:40","독서.문법",0],["49강","품사 2","77:32","독서.문법",0],["50강","형태소와 단어","65:20","독서.문법",0],["51강","단어의 의미 관계","69:07","독서.문법",0],["52강","문장 성분 1","64:41","독서.문법",0],["53강","문장 성분 2","60:24","독서.문법",0],["54강","문장의 구조","65:27","독서.문법",0],["55강","종결, 높임 표현","69:24","독서.문법",0],["56강","시간, 피동, 사동 표현","77:36","독서.문법",0],["57강","인용, 부정 표현","58:45","독서.문법",0],["58강","담화","60:10","독서.문법",0],["59강","한글 맞춤법","71:11","독서.문법",0],["60강","국어의 변화","68:34","독서.문법",0]];
+// 국어: 12/20까지 토·일, 12/21부터 월·수·금·토, 1/11부터 3주간은 목요일 추가
+const korDays=[12,13,19,20].map(x=>new Date(2026,11,x));
+for(let d=new Date(2026,11,21);korDays.length<47;d.setDate(d.getDate()+1)){
+  const extra=d>=new Date(2027,0,11)&&d<=new Date(2027,0,31);
+  if([1,3,5,6].includes(d.getDay())||(extra&&d.getDay()===4))korDays.push(new Date(d));
 }
-days.forEach(([date,u,b,c],i)=>{
+const korDate=n=>{const d=korDays[n];return `${pad(d.getMonth()+1)}/${pad(d.getDate())}(${"일월화수목금토"[d.getDay()]})`};
+const plans={
+  korean:{title:"📙 국어 윤혜정의 나비효과",sum:sum3,days:kor.map(([name,t,time,part,pre],i)=>({
+    name,plan:pre?"이전 수강":korDate(i-14),pre:pre?{done:true}:{},
+    info:`${t.replaceAll("<","&lt;")}<br><small>${part} · ${time}</small>`,
+    tasks:[["done","",1]]}))},
+  math1:{title:"📘 공통수학1 쎈 40일 완성",sum:sum1,days:days.map(([date,u,b,c])=>({
+    plan:date+week(date.startsWith("12")?2026:2027,...date.split("/").map(Number)),
+    today:date===iso.slice(5).replace("-","/"),
+    info:`${u}. ${units[u-1]}<br><small>B ${b} · C ${c}문항</small>`,
+    tasks:[["done","",+b+ +c]]}))},
+  math2:{title:"📗 공통수학2 강의 듣기 + RPM",sum:sum2,days:m2.map(([unit,lec,t,up],i)=>({
+    when:{lec:wd(i),rpm:rpmPlan(i)},
+    info:unit,split:{lec,rpm:t+up?`${t+up}문항`:""},
+    tasks:[["lec","강의 듣기",1],...(t+up?[["rpm",`RPM ${t+up}문항`,t+up]]:[])]}))}
+};
+let cur=null,saved={math1:{},math2:{},korean:{}},loaded={},stops=[];
+function summary(id){
+  let n=0,all=0;const q={},max={};
+  plans[id].days.forEach((d,i)=>d.tasks.forEach(([k,,c])=>{
+    all++;max[k]=(max[k]||0)+c;
+    if({...plans[id].days[i].pre,...saved[id][i]}[k]){n++;q[k]=(q[k]||0)+c}
+  }));
+  const p=Math.round(n/all*100);
+  const text=id==="math1"?`진도율 ${p}% · ${q.done||0}/${max.done}문항`
+    :`진도율 ${p}% · 강의 듣기 ${q.lec||0}/${max.lec}강 · RPM ${q.rpm||0}/${max.rpm}문항`;
+  return {p,text:id==="korean"?`진도율 ${p}% · ${n}/${all}강 (OT 포함)`:text};
+}
+const save=(id,i,data)=>{
+  saved[id][i]={...saved[id][i],...data};
+  if(LIVE)setDoc(doc(db,"plans",id,"checks",String(i+1)),data,{merge:true}).catch(e=>alert("저장 실패: "+e.code));
+  render();
+};
+function splitCard(id,d,i){
+  const v=saved[id][i]||{};
   const el=document.createElement("div");
-  el.innerHTML=`<div class="row"><div><b>${i+1}일차</b> <small>계획 ${date}${week(date.startsWith("12")?2026:2027,...date.split("/").map(Number))}</small><br>${u}. ${units[u-1]}<br><small>B ${b} · C ${c}문항</small></div><button></button></div><label><small>실행일 <b class="wd"></b></small><input type="date"></label><input class="memo" placeholder="오답 번호 / 메모">`;
-  const btn=el.querySelector("button"),memo=el.querySelector(".memo"),ran=el.querySelector("[type=date]");
-  const paint=()=>{
-    const done=!!saved[i]?.done;
-    el.className="day"+(done?" done":"")+(date===today?" today":"");
-    btn.textContent=done?"✔ 완료":"미완료";
-    ran.value=saved[i]?.ranDate||"";
-    el.querySelector(".wd").textContent=isoWeek(ran.value);
-  };
-  btn.onclick=()=>{const done=!saved[i]?.done;const t=new Date();const iso=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");saved[i]={...saved[i],done,ranDate:done?(saved[i]?.ranDate||iso):""};save(i);paint();update()};
-  ran.onchange=()=>{saved[i]={...saved[i],ranDate:ran.value};save(i);paint()};
-  memo.value=saved[i]?.memo||"";
-  memo.onchange=()=>{saved[i]={...saved[i],memo:memo.value};save(i)};
-  painters.push(()=>{paint();if(document.activeElement!==memo)memo.value=saved[i]?.memo||""});
-  paint();
-  list.appendChild(el);
-});
-update();
-const refresh=()=>{painters.forEach(f=>f());update();sum1.textContent=box.disabled?"로그인하면 진도율이 보여요":stat.textContent};
-function show(){
-  const on=location.hash==="#math1";
-  home.hidden=on;
-  box.hidden=back.hidden=stat.hidden=fill.parentElement.hidden=!on;
-  title.textContent=on?"📘 공통수학1 쎈 40일 완성":"📚 과목 선택";
-  scrollTo(0,0);
+  el.className="day"+(d.tasks.every(([k])=>v[k])?" done":"");
+  el.innerHTML=`<b>${i+1}일차</b> <br>${d.info}<div class="cols"></div><input class="memo" placeholder="오답 번호 / 메모">`;
+  [["lec","강의 듣기"],["rpm","RPM"]].forEach(([k,name])=>{
+    const col=document.createElement("div"),date=v[k+"Date"]||"";
+    col.innerHTML=`<b>${name}</b><small>${d.split[k]||"없음"}</small>${d.when[k]?`<small>계획 ${d.when[k]}</small>`:""}`;
+    if(d.split[k]){
+      col.insertAdjacentHTML("beforeend",`<button class="${v[k]?"on":""}">${v[k]?"✔ 완료":"미완료"}</button><small>실행일 ${date?week(...date.split("-").map(Number)):""}</small><input type="date" value="${date}">`);
+      col.querySelector("button").onclick=()=>save(id,i,{[k]:!v[k],[k+"Date"]:v[k]?"":(date||iso)});
+      col.querySelector("input").onchange=e=>save(id,i,{[k+"Date"]:e.target.value});
+    }
+    el.querySelector(".cols").append(col);
+  });
+  const memo=el.querySelector(".memo");
+  memo.value=v.memo||"";
+  memo.onchange=()=>save(id,i,{memo:memo.value});
+  return el;
+}
+function card(id,d,i){
+  if(d.split)return splitCard(id,d,i);
+  const v={...d.pre,...saved[id][i]};
+  const done=d.tasks.every(([k])=>v[k]);
+  const el=document.createElement("div");
+  el.className="day"+(done?" done":"")+(d.today?" today":"");
+  const wd=v.ranDate?week(...v.ranDate.split("-").map(Number)):"";
+  el.innerHTML=`<div><b>${d.name||i+1+"일차"}</b> <small>계획 ${d.plan}</small><br>${d.info}</div><div class="tasks"></div><label><small>실행일 <b>${wd}</b></small><input type="date"></label><input class="memo" placeholder="오답 번호 / 메모">`;
+  d.tasks.forEach(([k,label])=>{
+    const b=document.createElement("button");
+    b.className=v[k]?"on":"";
+    b.textContent=(label?label+" ":"")+(v[k]?"✔ 완료":"미완료");
+    b.onclick=()=>{
+      const on=!v[k],any=on||d.tasks.some(([o])=>o!==k&&v[o]);
+      save(id,i,{[k]:on,ranDate:any?(v.ranDate||iso):""});
+    };
+    el.querySelector(".tasks").append(b);
+  });
+  const ran=el.querySelector("[type=date]"),memo=el.querySelector(".memo");
+  ran.value=v.ranDate||"";memo.value=v.memo||"";
+  ran.onchange=()=>save(id,i,{ranDate:ran.value});
+  memo.onchange=()=>save(id,i,{memo:memo.value});
+  return el;
+}
+function render(){
+  for(const id in plans)plans[id].sum.textContent=loaded[id]?summary(id).text:"로그인하면 진도율이 보여요";
+  home.hidden=!!cur;
+  box.hidden=back.hidden=stat.hidden=fill.parentElement.hidden=!cur;
+  title.textContent=cur?plans[cur].title:"🐾 오늘도 한 걸음";
+  if(!cur)return;
+  box.disabled=!loaded[cur];
+  const {p,text}=summary(cur);
+  fill.style.width=p+"%";stat.textContent=text;
+  list.replaceChildren(...plans[cur].days.map((d,i)=>card(cur,d,i)));
+}
+function route(){
+  const h=location.hash.slice(1);
+  cur=h in plans?h:null;
+  render();scrollTo(0,0);
 }
 go1.onclick=()=>location.hash="math1";
+go2.onclick=()=>location.hash="math2";
+go3.onclick=()=>location.hash="korean";
 back.onclick=()=>location.hash="";
-addEventListener("hashchange",show);
-show();
-let stop;
-onAuthStateChanged(fa,user=>{
-  stop?.();saved={};box.disabled=true;refresh();
+addEventListener("hashchange",route);
+route();
+if(!LIVE){
+  loaded={math1:true,math2:true,korean:true};
+  who.textContent="미리보기 모드 (저장 안 됨)";
+  auth.hidden=true;render();
+}else onAuthStateChanged(fa,user=>{
+  stops.forEach(f=>f());stops=[];saved={math1:{},math2:{},korean:{}};loaded={};render();
   who.textContent=user?user.email:"로그인해 주세요";
   auth.textContent=user?"로그아웃":"Google 로그인";
   if(!user)return;
-  stop=onSnapshot(collection(db,"plans","math1","checks"),snap=>{
-    saved={};
-    snap.forEach(d=>saved[d.id-1]=d.data());
-    box.disabled=false;refresh();
-  },e=>who.textContent="불러오기 실패: "+e.code);
+  stops=Object.keys(plans).map(id=>onSnapshot(collection(db,"plans",id,"checks"),snap=>{
+    saved[id]={};snap.forEach(d=>saved[id][d.id-1]=d.data());
+    loaded[id]=true;render();
+  },e=>who.textContent="불러오기 실패: "+e.code));
 });
 auth.onclick=()=>fa.currentUser?signOut(fa):signInWithPopup(fa,new GoogleAuthProvider()).catch(e=>alert("로그인 실패: "+e.code));
 </script>
