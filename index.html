@@ -11,6 +11,9 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,sans-
 main{max-width:520px;margin:auto;padding:12px}
 h1{font-size:1.3rem}
 header{position:sticky;top:0;background:var(--bg);padding:8px 0}
+.card{display:block;width:100%;text-align:left;border-radius:14px;padding:18px;margin:10px 0;background:var(--card);font-size:1.05rem;white-space:normal}
+.card:disabled{opacity:.5}
+[hidden]{display:none!important}
 .bar{height:14px;background:var(--line);border-radius:9px;overflow:hidden}
 .bar div{height:100%;background:var(--blue);width:0;transition:width .3s}
 .day{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
@@ -26,11 +29,17 @@ input{width:100%;box-sizing:border-box;margin-top:8px;padding:8px;border:1px sol
 <body>
 <main>
 <header>
-<h1>📘 공통수학1 쎈 40일 완성</h1>
+<h1 id="title">📚 과목 선택</h1>
+<button id="back" hidden>← 과목 선택</button>
 <div class="bar"><div id="fill"></div></div>
 <p id="stat"></p>
 <div class="row"><small id="who">로그인해 주세요</small><button id="auth">Google 로그인</button></div>
 </header>
+<nav id="home">
+<button class="card" id="go1">📘 <b>공통수학1</b><br><small id="sum1">로그인하면 진도율이 보여요</small></button>
+<button class="card" disabled>📗 <b>공통수학2</b><br><small>준비 중</small></button>
+<button class="card" disabled>📙 <b>국어</b><br><small>준비 중</small></button>
+</nav>
 <fieldset id="box" disabled style="border:0;padding:0;margin:0;min-width:0"><div id="list"></div></fieldset>
 </main>
 <script type="module">
@@ -85,10 +94,21 @@ days.forEach(([date,u,b,c],i)=>{
   list.appendChild(el);
 });
 update();
-const refresh=()=>{painters.forEach(f=>f());update()};
+const refresh=()=>{painters.forEach(f=>f());update();sum1.textContent=box.disabled?"로그인하면 진도율이 보여요":stat.textContent};
+function show(){
+  const on=location.hash==="#math1";
+  home.hidden=on;
+  box.hidden=back.hidden=stat.hidden=fill.parentElement.hidden=!on;
+  title.textContent=on?"📘 공통수학1 쎈 40일 완성":"📚 과목 선택";
+  scrollTo(0,0);
+}
+go1.onclick=()=>location.hash="math1";
+back.onclick=()=>location.hash="";
+addEventListener("hashchange",show);
+show();
 let stop;
 onAuthStateChanged(fa,user=>{
-  stop?.();saved={};refresh();box.disabled=true;
+  stop?.();saved={};box.disabled=true;refresh();
   who.textContent=user?user.email:"로그인해 주세요";
   auth.textContent=user?"로그아웃":"Google 로그인";
   if(!user)return;
