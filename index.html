@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>공통수학1 쎈 40일 체크</title>
+<style>
+:root{--bg:#f2f7fd;--card:#fff;--text:#24344d;--sub:#6b7c96;--line:#d6e4f5;--blue:#7aa7e0;--done:#dcebff;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#121a26;--card:#1b2636;--text:#e6eefb;--sub:#9fb0c9;--line:#2c3b52;--blue:#6d9bd8;--done:#23395a;color-scheme:dark}}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:12px}
+h1{font-size:1.3rem}
+header{position:sticky;top:0;background:var(--bg);padding:8px 0}
+.bar{height:14px;background:var(--line);border-radius:9px;overflow:hidden}
+.bar div{height:100%;background:var(--blue);width:0;transition:width .3s}
+.day{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
+.day.done{background:var(--done)}
+.day.today{border:2px solid var(--blue)}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:center}
+small{color:var(--sub)}
+button{border:1px solid var(--blue);border-radius:20px;padding:8px 14px;background:transparent;color:var(--text);white-space:nowrap}
+.done button{background:var(--blue);color:#fff}
+input{width:100%;box-sizing:border-box;margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text)}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>📘 공통수학1 쎈 40일 완성</h1>
+<div class="bar"><div id="fill"></div></div>
+<p id="stat"></p>
+<div class="row"><small id="who">로그인해 주세요</small><button id="auth">Google 로그인</button></div>
+</header>
+<fieldset id="box" disabled style="border:0;padding:0;margin:0;min-width:0"><div id="list"></div></fieldset>
+</main>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
+import {getFirestore,collection,doc,setDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
+const app=initializeApp({
+  apiKey:"AIzaSyBxOc3B5u_GfZEEkHgPJIyJYEYOtLkv3-I",
+  authDomain:"study-check-88fb3.firebaseapp.com",
+  projectId:"study-check-88fb3",
+  storageBucket:"study-check-88fb3.firebasestorage.app",
+  messagingSenderId:"759902378147",
+  appId:"1:759902378147:web:49d88ee8099a60defe4716"
+});
+const fa=getAuth(app),db=getFirestore(app);
+const units=["다항식의 연산","나머지 정리 및 인수분해","복소수","이차방정식","이차방정식과 이차함수","여러 가지 방정식","일차부등식","이차부등식","순열과 조합","행렬과 그 연산"];
+// 날짜,단원번호,B,C
+const days=`12/05,1,25,0;12/07,1,25,0;12/08,1,7,18;12/09,2,25,0;12/10,2,25,0;12/11,2,25,0;12/12,2,22,3;12/14,2,0,20;12/15,3,25,0;12/16,3,25,0;12/17,3,7,18;12/18,4,25,0;12/19,4,25,0;12/21,4,25,0;12/22,4,13,12;12/23,4,0,6;12/24,5,25,0;12/25,5,25,0;12/26,5,8,15;12/28,6,25,0;12/29,6,25,0;12/30,6,22,3;12/31,6,0,13;01/01,7,25,0;01/02,7,25,0;01/04,7,4,17;01/05,8,25,0;01/06,8,25,0;01/07,8,25,0;01/08,8,10,15;01/09,8,0,8;01/11,9,25,0;01/12,9,25,0;01/13,9,25,0;01/14,9,25,0;01/15,9,6,19;01/16,10,25,0;01/18,10,25,0;01/19,10,19,6;01/20,10,0,11`.split(";").map(s=>s.split(","));
+const week=(y,m,d)=>"("+"일월화수목금토"[new Date(y,m-1,d).getDay()]+")";
+const isoWeek=v=>v?week(...v.split("-").map(Number)):"";
+let saved={};
+const painters=[];
+const save=i=>setDoc(doc(db,"plans","math1","checks",String(i+1)),saved[i],{merge:true})
+  .catch(e=>alert("저장 실패: "+e.code));
+const total=days.reduce((a,d)=>a+ +d[2]+ +d[3],0);
+const now=new Date();
+const today=String(now.getMonth()+1).padStart(2,"0")+"/"+String(now.getDate()).padStart(2,"0");
+function update(){
+  let q=0,n=0;
+  days.forEach((d,i)=>{if(saved[i]?.done){q+=+d[2]+ +d[3];n++}});
+  const p=Math.round(q/total*100);
+  fill.style.width=p+"%";
+  stat.textContent=`진도율 ${p}% · ${q}/${total}문항 · ${n}/40일`;
+}
+days.forEach(([date,u,b,c],i)=>{
+  const el=document.createElement("div");
+  el.innerHTML=`<div class="row"><div><b>${i+1}일차</b> <small>계획 ${date}${week(date.startsWith("12")?2026:2027,...date.split("/").map(Number))}</small><br>${u}. ${units[u-1]}<br><small>B ${b} · C ${c}문항</small></div><button></button></div><label><small>실행일 <b class="wd"></b></small><input type="date"></label><input class="memo" placeholder="오답 번호 / 메모">`;
+  const btn=el.querySelector("button"),memo=el.querySelector(".memo"),ran=el.querySelector("[type=date]");
+  const paint=()=>{
+    const done=!!saved[i]?.done;
+    el.className="day"+(done?" done":"")+(date===today?" today":"");
+    btn.textContent=done?"✔ 완료":"미완료";
+    ran.value=saved[i]?.ranDate||"";
+    el.querySelector(".wd").textContent=isoWeek(ran.value);
+  };
+  btn.onclick=()=>{const done=!saved[i]?.done;const t=new Date();const iso=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");saved[i]={...saved[i],done,ranDate:done?(saved[i]?.ranDate||iso):""};save(i);paint();update()};
+  ran.onchange=()=>{saved[i]={...saved[i],ranDate:ran.value};save(i);paint()};
+  memo.value=saved[i]?.memo||"";
+  memo.onchange=()=>{saved[i]={...saved[i],memo:memo.value};save(i)};
+  painters.push(()=>{paint();if(document.activeElement!==memo)memo.value=saved[i]?.memo||""});
+  paint();
+  list.appendChild(el);
+});
+update();
+const refresh=()=>{painters.forEach(f=>f());update()};
+let stop;
+onAuthStateChanged(fa,user=>{
+  stop?.();saved={};refresh();box.disabled=true;
+  who.textContent=user?user.email:"로그인해 주세요";
+  auth.textContent=user?"로그아웃":"Google 로그인";
+  if(!user)return;
+  stop=onSnapshot(collection(db,"plans","math1","checks"),snap=>{
+    saved={};
+    snap.forEach(d=>saved[d.id-1]=d.data());
+    box.disabled=false;refresh();
+  },e=>who.textContent="불러오기 실패: "+e.code);
+});
+auth.onclick=()=>fa.currentUser?signOut(fa):signInWithPopup(fa,new GoogleAuthProvider()).catch(e=>alert("로그인 실패: "+e.code));
+</script>
+</body>
+</html>
